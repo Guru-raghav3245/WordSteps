@@ -109,7 +109,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     }
   }
 
-  Future<void> _sharePDFReport() async {
+  Future<void> _sharePDFReport(BuildContext buttonContext) async {
+    // iPad shows the share sheet as a popover and needs the button's rect.
+    final box = buttonContext.findRenderObject() as RenderBox;
+    final origin = box.localToGlobal(Offset.zero) & box.size;
     try {
       final file = await QuizPDFGenerator.generateQuizPDF(
         answeredQuestions: widget.answeredQuestions,
@@ -117,7 +120,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         answeredCorrectly: widget.answeredCorrectly,
         totalTime: widget.totalTime,
       );
-      await Share.shareXFiles([XFile(file.path)], subject: 'WordSteps Quiz Results');
+      await Share.shareXFiles([XFile(file.path)], subject: 'WordSteps Quiz Results', sharePositionOrigin: origin);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Share failed: $e')));
@@ -199,13 +202,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: Builder(
+                      builder: (buttonContext) => ElevatedButton.icon(
                       icon: const Icon(Icons.share),
                       label: const Text('Share Report'),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      onPressed: _sharePDFReport,
+                      onPressed: () => _sharePDFReport(buttonContext),
+                    ),
                     ),
                   ),
                   const SizedBox(width: 12),
