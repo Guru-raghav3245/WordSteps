@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:word_app/quiz_history/wrong_answer_service.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class WrongAnswersScreen extends StatefulWidget {
   const WrongAnswersScreen({super.key});
@@ -35,7 +36,7 @@ class _WrongAnswersScreenState extends State<WrongAnswersScreen> {
           )
         ],
       ),
-      body: _mistakes.isEmpty
+      body: PageColumn(child: _mistakes.isEmpty
           ? const Center(child: Text('No mistakes yet! Keep practicing.'))
           : ListView.builder(
               itemCount: _mistakes.length,
@@ -56,7 +57,7 @@ class _WrongAnswersScreenState extends State<WrongAnswersScreen> {
                   ),
                 );
               },
-            ),
+            )),
     );
   }
 }

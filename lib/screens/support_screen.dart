@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
@@ -41,7 +42,7 @@ class SupportScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Get Support')),
-      body: SingleChildScrollView(
+      body: PageColumn(maxWidth: PageWidth.form, child: SingleChildScrollView(
         child: Padding(
           padding: EdgeInsets.all(isTablet ? 24.0 : 16.0),
           child: Column(
@@ -219,7 +220,7 @@ class SupportScreen extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

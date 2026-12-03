@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class FAQItem {
   final String question;
@@ -114,7 +115,7 @@ class _FAQScreenState extends State<FAQScreen> {
         centerTitle: true,
         elevation: 0,
       ),
-      body: Column(
+      body: PageColumn(child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -186,7 +187,7 @@ class _FAQScreenState extends State<FAQScreen> {
                   ),
           ),
         ],
-      ),
+      )),
       floatingActionButton: FloatingActionButton(
         onPressed: _scrollToTop,
         child: const Icon(Icons.arrow_upward),

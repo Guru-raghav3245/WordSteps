@@ -157,7 +157,8 @@ class _GameModeGridSheet extends StatelessWidget {
                 onTap: () => onSelect(mode['value'] as String),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  width: MediaQuery.of(context).size.width * 0.4,
+                  // capped: bottom sheets stop at 640dp on tablets
+                  width: (MediaQuery.of(context).size.width * 0.4).clamp(0.0, 260.0),
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   decoration: BoxDecoration(
                     color: isSelected ? color : color.withOpacity(0.05),

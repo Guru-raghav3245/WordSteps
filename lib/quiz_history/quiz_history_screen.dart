@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:word_app/quiz_history/quiz_history_service.dart';
 import 'package:word_app/screens/result_screen/result_screen.dart';
 import 'package:word_app/questions/content_type.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class QuizHistoryScreen extends StatefulWidget {
   final Function switchToStartScreen;
@@ -150,7 +151,7 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
             ),
         ],
       ),
-      body: _isLoading
+      body: PageColumn(child: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _quizzes.isEmpty
               ? Center(
@@ -222,7 +223,7 @@ class _QuizHistoryScreenState extends State<QuizHistoryScreen> {
                       ),
                     );
                   },
-                ),
+                )),
     );
   }
 }

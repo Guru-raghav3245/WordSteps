@@ -9,6 +9,7 @@ import 'package:word_app/questions/word_generator.dart';
 import 'package:word_app/screens/home_screen/dropdown_widgets.dart';
 import 'drawer.dart';
 import 'timer_wheel_picker.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 final gameModeProvider = StateProvider<String>((ref) => 'read');
 final wordLengthProvider = StateProvider<int>((ref) => 3);
@@ -60,7 +61,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         shadowColor: theme.shadowColor,
       ),
       drawer: const AppDrawer(),
-      body: Padding(
+      body: PageColumn(maxWidth: PageWidth.form, child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         child: SingleChildScrollView(
           child: Column(
@@ -121,7 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

@@ -11,6 +11,7 @@ import 'package:string_similarity/string_similarity.dart';
 import 'package:word_app/providers/voice_providers.dart';
 import 'practice_screen.dart'; 
 import 'stt_download_dialog.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class ReadModeScreen extends ConsumerStatefulWidget {
   final GameScreenProps props; 
@@ -360,7 +361,7 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
           const SizedBox(width: 8),
         ],
       ),
-      body: Stack(
+      body: PageColumn(child: Stack(
         children: [
           SafeArea(
             child: Center(
@@ -477,7 +478,7 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
           ),
           _buildConfetti(),
         ],
-      ),
+      )),
     );
   }
 

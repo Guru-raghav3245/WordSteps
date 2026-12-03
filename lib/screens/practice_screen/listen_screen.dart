@@ -6,6 +6,7 @@ import '/questions/tts_translator.dart';
 import 'confetti_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:word_app/screens/practice_screen/practice_screen.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class ListenModeScreen extends ConsumerStatefulWidget {
   final GameScreenProps props;
@@ -202,7 +203,7 @@ class _ListenModeScreenState extends ConsumerState<ListenModeScreen>
           const SizedBox(width: 8),
         ],
       ),
-      body: Stack(
+      body: PageColumn(child: Stack(
         children: [
           SafeArea(
             child: Center(
@@ -416,7 +417,7 @@ class _ListenModeScreenState extends ConsumerState<ListenModeScreen>
             child: IgnorePointer(child: confettiManager.buildWrongX()),
           ),
         ],
-      ),
+      )),
     );
   }
 }

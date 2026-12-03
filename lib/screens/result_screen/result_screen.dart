@@ -8,6 +8,7 @@ import 'pdf_generator.dart';
 import 'package:intl/intl.dart';
 import 'package:word_app/screens/home_screen/home_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:word_app/widgets/page_column.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
   final List<String> answeredQuestions;
@@ -144,7 +145,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Quiz Results'), centerTitle: true),
-        body: Column(
+        body: PageColumn(child: Column(
           children: [
             // Scrollable content area
             Expanded(
@@ -231,7 +232,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
