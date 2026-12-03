@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:word_app/screens/splash_screen.dart'; 
 import 'providers/theme_provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Poppins is bundled in assets/google_fonts/, so first launch works offline.
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

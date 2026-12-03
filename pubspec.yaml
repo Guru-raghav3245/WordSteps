@@ -43,6 +43,7 @@ flutter:
   assets:
     - assets/Icon2.png
     - assets/Icon_HomePage.png
+    - assets/google_fonts/
 
 flutter_launcher_icons:
   android: "launcher_icon"
