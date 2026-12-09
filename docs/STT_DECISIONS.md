@@ -15,10 +15,11 @@ These are speech-to-text models, not LLMs.
 | Verdict after the child stops | under 0.7 s (proposed) | Estimated 0.55-0.6 s on the phone |
 | Model download | under 100 MB (set by the owner) | Currently 50 MB |
 
-- **In the app today:** `moonshine-streaming-tiny-Q8_0` (50 MB) through the `transcribe_cpp` Flutter plugin, on branch `feature/transcribe-cpp-stt`. Not merged into `main`.
+- **In the app today:** `moonshine-streaming-tiny-Q8_0` (50 MB) through the `transcribe_cpp` Flutter plugin, on branch `revamp`. Not merged into `main`.
 - **Main problem:** it is not accurate enough on short words.
 - **Decision for word questions (9 Dec):** Vosk small-en restricted to the target word (plus "unknown"). 96% of correct words accepted on real recordings of adults (section 10). Not yet in the app.
-- **Not decided:** sentence questions (grammar untested on sentences), and whether Vosk runs in Flutter on both platforms.
+- **Flutter (9 Dec):** `vosk_flutter_service` ran the word list correctly on an Android emulator and an iPhone simulator (section 10.10). iOS only builds with the plugin copied into the repo and its `Package.swift` removed. Not yet in WordSteps.
+- **Not decided:** sentence questions (grammar untested on sentences). Not verified: live microphone, a real phone, app size, and the build under WordSteps' `use_frameworks!` Podfile.
 - **No result here uses real children's speech.** Sections 3-6 use synthetic voices; section 10 uses real adult recordings.
 
 ## 2. Decision log
@@ -43,6 +44,7 @@ These are speech-to-text models, not LLMs.
 | 9 Dec | Do not fine-tune a model for now | The word list gets most of the gain with no training |
 | 9 Dec | Do not use bigger Moonshine models for words | Only 45% to 54% on real recordings, and they cannot take a word list |
 | 9 Dec | Do not add look-alike or confusers lists, or a confidence cut-off | They only reduce wrong-word acceptance, which is no longer a goal |
+| 9 Dec | Plan: use `vosk_flutter_service`, copied into the repo with its iOS `Package.swift` removed; keep the 164 MB iOS binary out of git and fetch it with a hash check (proposed, not yet applied to WordSteps) | It is the only Vosk plugin with iOS; the published SPM manifest is broken; the binary comes from the author's GitHub |
 
 The 4 December code changes were **uncommitted** when this was written. The 9 December work was testing only: no app code changed.
 
@@ -173,7 +175,7 @@ Next, in order:
 
 Not tried: Whisper base.en in `transcribe_cpp`, Parakeet Q8, `moonshine-tiny`, GPU decoding on a phone.
 
-**Update 9 Dec:** step 1 is no longer needed for words (section 10). Steps 2 and 3 are now the priority, plus a decision on sentences. Recording clips on a real phone, including noisy ones, would confirm section 10's numbers.
+**Update 9 Dec:** step 1 is no longer needed for words (section 10), and step 2 is done for both platforms in a proof of concept (section 10.10). Next: apply the plugin to WordSteps (vendored, see 10.10), check the build under `use_frameworks!`, and test the live microphone on a real phone, including noisy clips. Step 3 (recordings from students) and a decision on sentences remain.
 
 ## 9. How to reproduce
 
@@ -310,3 +312,36 @@ Scripts and data were in the session scratchpad (`/private/tmp/claude-501/s/1709
 - **Word list grammar:** `KaldiRecognizer(model, 16000, json.dumps([target, "[unk]"]))`. Confidence from `SetWords(True)`.
 - **Look-alikes:** smallest edit distance among dictionary nouns of 3-8 letters in Vosk's vocabulary, tie-break by character similarity.
 - **Noise:** NumPy pink and white noise at the stated peak amplitudes.
+
+### 10.10 Vosk in Flutter: proof of concept (9 Dec)
+
+**Packages on pub.dev** (checked 9 Dec):
+
+| Package | Platforms | Last release | Verdict |
+|---|---|---|---|
+| `vosk_flutter` 0.3.48 | Android, Linux, Windows | Apr 2023 | No iOS; Dart SDK constraint below 3.0 |
+| `vosk_flutter_2` 1.0.5 | Android | Oct 2023 | No iOS |
+| `vosk_flutter_service` 0.1.3 | Android, iOS, macOS, Linux, Windows, web | Sep 2026 | The only candidate. 5 likes, about 1,100 downloads a month, one maintainer. The upstream `alphacep/vosk-flutter` has not been updated since 2023. |
+
+`vosk_flutter_service` needs Flutter 3.47 or later and `permission_handler` ^13 (WordSteps has ^12.0.1). `createRecognizer(model, sampleRate, grammar: [...])` is supported; on iOS the Swift code calls `vosk_recognizer_new_grm` with the list as JSON. It also has a microphone `SpeechService` on Android and iOS (AVAudioEngine); not tested.
+
+**The POC** lives at `../vosk_poc` (outside the repo). It loads the US small model from an asset zip, then for each of 20 bundled MSWC clips builds a recognizer with grammar `[target, "[unk]"]` and feeds the PCM through `acceptWaveformBytes`: 14 correct-word clips and 6 clips played against an unrelated target.
+
+| | Android 15 emulator (arm64) | iPhone 17 simulator (iOS 26.5) |
+|---|---|---|
+| Correct words accepted | 13/14 | 13/14 |
+| Wrong-word clips accepted | 0/6 | 0/6 |
+| Decode per clip, median / max | 11 / 18 ms | 14-15 / 25-27 ms |
+| Model unpack + load | 0.9 s | 0.3-0.7 s |
+
+The one miss on both (tea, empty result) matches the Python results. Emulator timings run at host speed and are not phone numbers (Moonshine tiny took 136-183 ms on the owner's phone).
+
+**Problems found and fixes**
+- **iOS Swift Package Manager is broken in 0.1.3.** Flutter 3.47 builds plugins that ship a `Package.swift` through SPM. This plugin's manifest is a single Swift target with no link to `vosk.xcframework` and no C header target (its changelog claims 0.1.2 fixed this), so the build fails with "Cannot find 'vosk_model_new' in scope".
+- **Fix that worked:** copy the plugin into the repo (path dependency) and delete `ios/vosk_flutter_service/Package.swift`. Flutter then falls back to the podspec, as it already does for `flutter_tts`. Checked with `flutter_tts` in the project: `Podfile.lock` listed both as pods and the build took 15 s. Turning SPM off for the whole app also works but would move every other plugin back to CocoaPods.
+- **Not checked:** this under WordSteps' Podfile (`use_frameworks!`, `use_modular_headers!`, iOS 16.0), and alongside `transcribe_cpp`. WordSteps currently uses SPM for `transcribe_cpp`, `permission_handler_apple`, `share_plus`, `shared_preferences_foundation`, `url_launcher_ios` and `flutter_local_notifications`, and CocoaPods only for `flutter_tts`.
+- **Android:** needs `compileSdk = 37` (`permission_handler`). The plugin uses `com.alphacephei:vosk-android:0.3.75` from Maven Central (13.5 MB AAR, several CPU architectures).
+- **iOS binary:** `dart run vosk_flutter_service install -t ios` downloads Vosk 0.3.45 from the plugin author's own GitHub release (`dhia-bechattaoui/vosk-flutter-service`, v0.0.6) into the pub cache: 164 MB on disk, covering device (arm64, armv7, armv7s) and simulator (arm64, x86_64). SHA-256 of `libvosk.a`: device slice `a6705b01390ec42a33f4f3b83ac4f2d760d74bf15e5a82cf7ea1710aca1115f9`, simulator slice `7933cf4794fad8f066de78ed1b6f70797b41ce3f43b5944e151c6a1f6c08d76c`. Android and iOS therefore run different Vosk versions (0.3.75 and 0.3.45); both gave the same answers. Plan: keep the framework out of git and fetch it with a hash check.
+- **Machine setup:** Flutter's saved `jdk-dir` pointed to a removed Homebrew JDK (`/opt/homebrew/Cellar/openjdk@17/17.0.19/...`), so every Android Gradle build failed with "JAVA_HOME is set to an invalid directory". It was changed to `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home` with `flutter config --jdk-dir`. The first iOS `pod install` took 901 s (one-off CocoaPods setup); later runs 0.4 s.
+
+**Not tested:** live microphone input, the plugin's `SpeechService`, a real Android or iOS device, shipped app size on either platform, whether Vosk and `transcribe_cpp` can share the microphone, and the build inside WordSteps.
