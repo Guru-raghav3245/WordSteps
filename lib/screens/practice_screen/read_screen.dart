@@ -7,7 +7,7 @@ import '../../questions/speech_recog.dart';
 import '/questions/word_generator.dart';
 import 'package:word_app/models/word_game_state.dart';
 import 'confetti_helper.dart';
-import 'package:string_similarity/string_similarity.dart';
+import 'package:word_app/questions/answer_match.dart';
 import 'package:word_app/providers/voice_providers.dart';
 import 'practice_screen.dart'; 
 import 'stt_download_dialog.dart';
@@ -26,6 +26,8 @@ class ReadModeScreen extends ConsumerStatefulWidget {
   _ReadModeScreenState createState() => _ReadModeScreenState();
 }
 
+const _maxAttempts = 3;
+
 class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
     with TickerProviderStateMixin {           // ← Changed to TickerProviderStateMixin
   bool isListening = false;
@@ -33,11 +35,8 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
   late final ConfettiManager confettiManager;
   bool _isProcessing = false;
   String _previousWord = '';
-  String _lastProcessedWord = '';
-  Timer? _duplicatePreventionTimer;
 
   late SpeechRecognitionService _speechRecognitionService;
-  Timer? _debounceTimer;
 
   late AnimationController _scaleController;
   late Animation<double> _scaleAnimation;
@@ -75,8 +74,6 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
     _speechRecognitionService.modelState.removeListener(_onModelState);
     _speechRecognitionService.stopListening();
     confettiManager.dispose();
-    _duplicatePreventionTimer?.cancel();
-    _debounceTimer?.cancel();
     _scaleController.dispose();
     super.dispose();
   }
@@ -135,27 +132,9 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
           isListening = true;
           _recognizedWord = 'Listening...';
           _isProcessing = false;
-          _lastProcessedWord = '';
         });
 
-        await _speechRecognitionService.startContinuousListening(
-          onResult: (recognizedWord) {
-            if (!mounted || _isProcessing) return;
-
-            widget.props.onUserInteraction();
-
-            setState(() {
-              _recognizedWord =
-                  recognizedWord.isEmpty ? 'Listening...' : recognizedWord;
-            });
-
-            if (recognizedWord.isNotEmpty &&
-                recognizedWord != 'Listening...' &&
-                !_isProcessing) {
-              _debounceProcessSpeechResult(recognizedWord);
-            }
-          },
-        );
+        await _speechRecognitionService.startContinuousListening(onResult: _onSpeech);
       }
     } catch (e) {
       if (!mounted) return;
@@ -166,50 +145,23 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
     }
   }
 
-  void _debounceProcessSpeechResult(String recognizedWord) {
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 800), () {
-      _processSpeechResult(recognizedWord);
-    });
-  }
-
-  void _processSpeechResult(String recognizedWord) {
+  void _onSpeech(String heard, bool isFinal) {
+    if (!mounted || _isProcessing) return;
     widget.props.onUserInteraction();
+    setState(() => _recognizedWord = heard.isEmpty ? 'Listening...' : heard);
 
-    if (_isProcessing ||
-        (recognizedWord == _lastProcessedWord &&
-            _duplicatePreventionTimer != null)) {
-      return;
-    }
-
+    final correctWord = ref.read(wordGameStateProvider).correctWord;
+    final verdict = judge(heard, correctWord, isFinal: isFinal);
+    if (verdict == Verdict.pending) return;
     _isProcessing = true;
-    _lastProcessedWord = recognizedWord;
 
-    _duplicatePreventionTimer?.cancel();
-    _duplicatePreventionTimer = Timer(Duration(seconds: 2), () {
-      _lastProcessedWord = '';
-    });
-
-    final currentState = ref.read(wordGameStateProvider);
-    final correctWord = currentState.correctWord;
-
-    String normalizedRecognized =
-        recognizedWord.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '').trim();
-    String normalizedCorrect =
-        correctWord.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '').trim();
-
-    double similarity = normalizedRecognized.similarityTo(normalizedCorrect);
-    bool isCorrect =
-        normalizedRecognized.contains(normalizedCorrect) || similarity > 0.6;
-
-    if (isCorrect) {
-      final previousWord = correctWord;
-
+    if (verdict == Verdict.correct) {
+      final recognizedWord = heard;
       if (_speechRecognitionService.isListening) {
         _speechRecognitionService.stopListening();
       }
 
-      ref.read(wordGameStateProvider.notifier).handleAnswer(recognizedWord);
+      ref.read(wordGameStateProvider.notifier).handleAnswer(recognizedWord, correct: true, maxAttempts: _maxAttempts);
       confettiManager.correctConfettiController.play();
 
       final newState = ref.read(wordGameStateProvider);
@@ -218,58 +170,34 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
         _recognizedWord = 'Correct! Next word: ${newState.correctWord}';
       });
 
-      Future.delayed(Duration(milliseconds: 2000), () async {
-        if (mounted) {
-          if (newState.correctWord != previousWord && isListening) {
-            await Future.delayed(Duration(milliseconds: 500));
-            if (mounted && isListening) {
-              try {
-                if (!_speechRecognitionService.isListening) {
-                  await _speechRecognitionService.startContinuousListening(
-                    onResult: (newRecognizedWord) {
-                      if (!mounted || _isProcessing) return;
-                      widget.props.onUserInteraction();
-                      setState(() {
-                        _recognizedWord = newRecognizedWord.isEmpty
-                            ? 'Listening...'
-                            : newRecognizedWord;
-                      });
-                      if (newRecognizedWord.isNotEmpty &&
-                          newRecognizedWord != 'Listening...' &&
-                          !_isProcessing) {
-                        _processSpeechResult(newRecognizedWord);
-                      }
-                    },
-                  );
-                }
-              } catch (e) {
-                print('Error restarting speech: $e');
-              }
-            }
+      Future.delayed(const Duration(milliseconds: 500), () async {
+        if (!mounted) return;
+        if (isListening && !_speechRecognitionService.isListening) {
+          try {
+            await _speechRecognitionService.startContinuousListening(onResult: _onSpeech);
+          } catch (e) {
+            debugPrint('Error restarting speech: $e');
           }
-          setState(() {
-            _recognizedWord = 'Listening...';
-            _isProcessing = false;
-          });
         }
+        if (!mounted) return;
+        setState(() {
+          _recognizedWord = 'Listening...';
+          _isProcessing = false;
+        });
       });
     } else {
       // Wrong answer → Trigger big animated Red X
       confettiManager.playWrongAnimation();
 
-      ref.read(wordGameStateProvider.notifier).handleAnswer(recognizedWord);
+      ref.read(wordGameStateProvider.notifier).handleAnswer(heard, correct: false, maxAttempts: _maxAttempts);
 
       setState(() {
-        _recognizedWord = 'Try again: $recognizedWord';
+        _recognizedWord = 'Try again: $heard';
       });
 
-      Future.delayed(Duration(milliseconds: 1500), () {
-        if (mounted) {
-          _isProcessing = false;
-          setState(() {
-            _recognizedWord = 'Listening...';
-          });
-        }
+      // Brief pause before the next try; the "Try again" text stays until new speech arrives.
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (mounted) _isProcessing = false;
       });
     }
   }
@@ -495,7 +423,7 @@ class _ReadModeScreenState extends ConsumerState<ReadModeScreen>
             _buildSpeakerButton(theme),
             const SizedBox(height: 20),
             Text(
-              'Attempts: ${wordGameState.incorrectAttempts}/3',
+              'Attempts: ${wordGameState.incorrectAttempts}/$_maxAttempts',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 30),

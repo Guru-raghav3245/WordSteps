@@ -123,7 +123,9 @@ class WordGameService {
     return options;
   }
 
-  WordGameState handleAnswer(WordGameState currentState, String selectedItem, ContentType contentType) {
+  /// [correct] overrides the built-in match. A miss keeps the same question until [maxAttempts] is used up.
+  WordGameState handleAnswer(WordGameState currentState, String selectedItem, ContentType contentType,
+      {bool? correct, int maxAttempts = 1}) {
     String normalizedSelected = selectedItem.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
     String normalizedCorrect = currentState.correctWord.toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -131,6 +133,11 @@ class WordGameService {
     if (!isCorrect && normalizedSelected.isNotEmpty) {
       double similarity = normalizedSelected.similarityTo(normalizedCorrect);
       if (similarity > 0.9) isCorrect = true;
+    }
+    isCorrect = correct ?? isCorrect;
+
+    if (!isCorrect && currentState.incorrectAttempts + 1 < maxAttempts) {
+      return currentState.copyWith(incorrectAttempts: currentState.incorrectAttempts + 1);
     }
 
     if (!isCorrect) {
@@ -191,8 +198,8 @@ class WordGameStateNotifier extends StateNotifier<WordGameState> {
     state = _service.generateNewRound(state, _contentType);
   }
 
-  void handleAnswer(String selectedWord) {
-    state = _service.handleAnswer(state, selectedWord, _contentType);
+  void handleAnswer(String selectedWord, {bool? correct, int maxAttempts = 1}) {
+    state = _service.handleAnswer(state, selectedWord, _contentType, correct: correct, maxAttempts: maxAttempts);
   }
 
   void togglePause() => state = state.copyWith(isPaused: !state.isPaused);

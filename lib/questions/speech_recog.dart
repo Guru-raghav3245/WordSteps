@@ -25,7 +25,7 @@ class SpeechRecognitionService {
   TranscribeSession? _session;
   Future<void>? _preparing;
   Future<void>? _stopping;
-  void Function(String)? _onResult;
+  void Function(String, bool isFinal)? _onResult;
   String _settledSeen = '';
   bool _listening = false;
 
@@ -77,6 +77,11 @@ class SpeechRecognitionService {
       modelState.value = const SttModelState(SttModelStatus.loading);
       final session = await TranscribeSession.open(model);
       session.text.addListener(_onText);
+      // Temporary latency log: remove once measured on real phones.
+      debugPrint('STT backend: ${session.modelInfo.backend}');
+      session.utterances.listen((r) {
+        if (r.isFinal) debugPrint('STT decode: ${r.decode.inMilliseconds} ms');
+      });
       _session = session;
       modelState.value = const SttModelState(SttModelStatus.ready);
     } catch (e) {
@@ -100,7 +105,7 @@ class SpeechRecognitionService {
   }
 
   /// Emits the text of the utterance in progress (replaced as it is refined), then of each finished one.
-  Future<void> startContinuousListening({required void Function(String) onResult}) async {
+  Future<void> startContinuousListening({required void Function(String text, bool isFinal) onResult}) async {
     await prepare();
     final session = _session;
     if (session == null) throw StateError('Speech model is not downloaded yet');
@@ -118,9 +123,9 @@ class SpeechRecognitionService {
     if (t.settled.length > _settledSeen.length && t.settled.startsWith(_settledSeen)) {
       final finished = t.settled.substring(_settledSeen.length).trim();
       _settledSeen = t.settled;
-      if (finished.isNotEmpty) cb(finished);
+      if (finished.isNotEmpty) cb(finished, true);
     } else if (t.interim.isNotEmpty) {
-      cb(t.interim);
+      cb(t.interim, false);
     }
   }
 
