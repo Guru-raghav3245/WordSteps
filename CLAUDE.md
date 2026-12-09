@@ -31,6 +31,15 @@ dart run flutter_native_splash:create
 
 ## STT accuracy testing (Oct 2026)
 
+### Decision (2026-12-09)
+
+Full history, tables and reproduction notes: `docs/STT_DECISIONS.md` (sections 6 and 10). This supersedes the "Proposed approach" below.
+
+- **Words (3-8 letters): use Vosk small-en restricted to the target word** (grammar of target + `[unk]`). On 566 real Common Voice clips (adults; MLCommons Spoken Words), correct words accepted: 96% vs 47% open Vosk, 45% Moonshine tiny, 54% Moonshine medium. 3-letter words: 90% vs 26%. Silence and noise were never accepted (0/360); child sentences without the target accepted 1/2,398.
+- **Owner priority:** accept correct words. A similar-sounding wrong word passing is fine (it passes about 50% of the time under this list); do not build look-alike lists, confusers lists or a confidence cut-off to reduce that.
+- **Not doing:** fine-tuning, larger Moonshine models for words.
+- **Unverified:** real children and phone microphones; whether Vosk runs in Flutter on Android and iOS and its app-size cost; sentence questions (list approach untested). Not yet in the app.
+
 ### Status and direction
 
 - **Branch `feature/transcribe-cpp-stt`** swaps the engine: `lib/questions/speech_recog.dart` now wraps `transcribe_cpp` + `moonshine-streaming-tiny-Q8_0` (whole-clip-quality model, **no key-term biasing** in this plugin). `main` still uses `speech_to_text`. The benchmark numbers below come from throwaway harnesses, not app code. A standalone POC lives outside the repo at `../transcribe_poc`.
